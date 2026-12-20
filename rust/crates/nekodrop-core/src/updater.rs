@@ -15,13 +15,13 @@ use std::time::{Duration, Instant};
 
 // Special edition: update endpoints point at this fork, not upstream.
 pub const RELEASES_API: &str =
-    "https://api.github.com/repos/cf192/nekodrop-huawei-edition/releases?per_page=15";
-pub const RELEASES_ATOM: &str = "https://github.com/cf192/nekodrop-huawei-edition/releases.atom";
-pub const RELEASES_LATEST: &str = "https://github.com/cf192/nekodrop-huawei-edition/releases/latest";
-pub const TAG_URL_PREFIX: &str = "https://github.com/cf192/nekodrop-huawei-edition/releases/tag/";
+    "https://api.github.com/repos/cfengli007/nekodrop-huawei-edition/releases?per_page=15";
+pub const RELEASES_ATOM: &str = "https://github.com/cfengli007/nekodrop-huawei-edition/releases.atom";
+pub const RELEASES_LATEST: &str = "https://github.com/cfengli007/nekodrop-huawei-edition/releases/latest";
+pub const TAG_URL_PREFIX: &str = "https://github.com/cfengli007/nekodrop-huawei-edition/releases/tag/";
 pub const DOWNLOAD_URL_PREFIX: &str =
-    "https://github.com/cf192/nekodrop-huawei-edition/releases/download/";
-pub const RELEASES_PAGE: &str = "https://github.com/cf192/nekodrop-huawei-edition/releases";
+    "https://github.com/cfengli007/nekodrop-huawei-edition/releases/download/";
+pub const RELEASES_PAGE: &str = "https://github.com/cfengli007/nekodrop-huawei-edition/releases";
 
 /// Public GitHub mirrors offered when github.com cannot deliver the installer bytes.
 /// The SHA-256 digest always comes from GitHub's release metadata, never from a mirror.
