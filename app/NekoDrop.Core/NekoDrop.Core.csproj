@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>NekoDrop.Core</AssemblyName>
+    <RootNamespace>NekoDrop</RootNamespace>
+    <!-- The client's version: plugins are checked against it ("minNekodrop"). -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../client/NekoDrop.csproj')), '&lt;Version&gt;([^&lt;]+)&lt;').Groups[1].Value)</Version>
+    <Product>nekodrop</Product>
+    <Description>nekodrop headless domain core: share protocols, NPP-User v3 plugin host, identity, transfers, settings</Description>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <SatelliteResourceLanguages>zh-Hans;zh-Hant;en;fr;es;ko;ja;ru;uk</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="nekodrop" />
+    <ProjectReference Include="../NekoDrop.Contracts/NekoDrop.Contracts.csproj" />
+    <!-- Keep physical files under app/client/ for Crowdin and external scripts, embedded in Core where L and Modules live. -->
+    <EmbeddedResource Include="../client/Locales/*.json" WithCulture="false" LogicalName="NekoDrop.Locales.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../client/modules/**/plugin.json" WithCulture="false" LogicalName="NekoDrop.Modules.%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

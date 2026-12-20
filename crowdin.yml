@@ -1,0 +1,19 @@
+# Crowdin (https://crowdin.com) keeps the client's translations.
+# The English source is generated from app/client/L10n.cs:
+#   nekodrop.exe --export-locale-source app/client/Locales/en.json
+# and the localization self-test fails while it is out of date.
+project_id_env: CROWDIN_PROJECT_ID
+api_token_env: CROWDIN_PERSONAL_TOKEN
+preserve_hierarchy: true
+files:
+  - source: /app/client/Locales/en.json
+    translation: /app/client/Locales/%locale_with_underscore%.json
+    languages_mapping:
+      locale_with_underscore:
+        zh-TW: zh-Hant
+        fr: fr
+        es-ES: es
+        ja: ja
+        ko: ko
+        ru: ru
+        uk: uk

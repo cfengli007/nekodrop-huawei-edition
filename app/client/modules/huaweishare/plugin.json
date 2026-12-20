@@ -1,0 +1,15 @@
+{
+  "api": 3,
+  "builtin": true,
+  "id": "org.nekodrop.huaweishare",
+  "module": "huaweishare",
+  "name": "@store.item.huaweishare",
+  "description": "@store.item.huaweishare.hint",
+  "version": "1.0.0",
+  "kind": "transport",
+  "category": "protocol",
+  "files": [
+    "nekodrop-huaweishare.exe"
+  ],
+  "publisher": "nekodrop project"
+}

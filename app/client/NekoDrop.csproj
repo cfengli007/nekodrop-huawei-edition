@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>nekodrop</AssemblyName>
+    <RootNamespace>NekoDrop</RootNamespace>
+    <Version>3.2.4</Version>
+    <Product>nekodrop</Product>
+    <Description>nekodrop: AirDrop for Windows</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../assets/nekodrop.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SatelliteResourceLanguages>zh-Hans;zh-Hant;en;fr;es;ko;ja;ru;uk</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../NekoDrop.Contracts/NekoDrop.Contracts.csproj" />
+    <ProjectReference Include="../NekoDrop.Core/NekoDrop.Core.csproj" />
+    <EmbeddedResource Include="Themes/*.nekotheme" WithCulture="false" LogicalName="NekoDrop.Themes.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Themes/*.styles.xaml" WithCulture="false" LogicalName="NekoDrop.Themes.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../assets/cat-mark.svg" WithCulture="false" LogicalName="NekoDrop.Assets.cat-mark.svg" />
+    <EmbeddedResource Include="../assets/tray-background.png;../assets/tray-waiting.png;../assets/tray-receiving.png" WithCulture="false" LogicalName="NekoDrop.Assets.%(Filename)%(Extension)" />
+    <PackageReference Include="CoreJ2K" Version="2.4.2.112" />
+    <PackageReference Include="CoreJ2K.Windows" Version="2.4.2.112" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <!-- The Rust Xiaomi worker compiles Protocols/xiaomi/*.proto at build time. -->
+</Project>

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>NekoDropService</AssemblyName>
+    <RootNamespace>NekoDrop.Service</RootNamespace>
+    <Version>3.2.4</Version>
+    <Product>nekodrop</Product>
+    <Description>nekodrop: AirDrop on the built-in Intel Wi-Fi card (service)</Description>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>../assets/nekodrop.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>zh-Hans;zh-Hant;en;fr;es;ko;ja;ru;uk</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../NekoDrop.Contracts/NekoDrop.Contracts.csproj" />
+    <Using Include="NekoDrop.Contracts" />
+    <!-- Align shared WindowsDesktop assemblies (ProtectedData, EventLog) with the client when sharing one runtime directory. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" />
+    <!-- The client's CoreJ2K.Windows pulls System.Drawing.Common 10.0.12 (with
+         Microsoft.Win32.SystemEvents); the shared runtime folder needs the same copies. -->
+    <PackageReference Include="System.Drawing.Common" Version="10.0.12" />
+  </ItemGroup>
+</Project>

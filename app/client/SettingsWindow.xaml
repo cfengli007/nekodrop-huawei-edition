@@ -1,0 +1,866 @@
+<Window x:Class="NekoDrop.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NekoDrop"
+        Title="{local:T set.title}" Width="560" Height="720" MinWidth="500" MinHeight="480"
+        WindowStartupLocation="CenterScreen" AllowDrop="True"
+        PreviewDragOver="Window_PreviewDragOver" PreviewDragLeave="Window_PreviewDragLeave" PreviewDrop="Window_PreviewDrop"
+        Foreground="{DynamicResource Text}" FontFamily="{DynamicResource UiFont}" FontSize="13">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="SortVisibility"/>
+    <!-- A setting: title and an optional line below on the left, its control on the right -->
+    <Style x:Key="Row" TargetType="DockPanel">
+      <Setter Property="LastChildFill" Value="True"/>
+    </Style>
+    <Style x:Key="CardPad" TargetType="Border" BasedOn="{StaticResource WinCard}">
+      <Setter Property="Padding" Value="14"/>
+      <Setter Property="Margin" Value="0,0,0,10"/>
+    </Style>
+  </Window.Resources>
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="40"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="56"/>
+    </Grid.RowDefinitions>
+    <!-- Custom theme full-window art background -->
+    <Rectangle Grid.RowSpan="4" Fill="{DynamicResource WindowOverlay}" IsHitTestVisible="False"/>
+
+    <!-- Title bar -->
+    <Border Grid.Row="0" BorderBrush="{DynamicResource Frame}" BorderThickness="0,0,0,1" Padding="16,0,8,0">
+      <Grid>
+        <StackPanel x:Name="MacLights" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed">
+          <Button Style="{DynamicResource MacTrafficDot}" Background="#FF5F57" Tag="✕" Click="Cancel_Click" AutomationProperties.Name="Close"/>
+          <Button Style="{DynamicResource MacTrafficDot}" Background="#FEBC2E" Tag="−" Click="MacMin_Click" AutomationProperties.Name="Minimize"/>
+          <Button Style="{DynamicResource MacTrafficDot}" Background="#28C840" Tag="+" Click="MacZoom_Click" Margin="0" AutomationProperties.Name="Zoom"/>
+        </StackPanel>
+        <StackPanel x:Name="TitleCluster" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,8,0"/>
+          <TextBlock Text="{local:T set.heading}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+        <Button x:Name="WinCloseButton" HorizontalAlignment="Right" Style="{DynamicResource TitleButton}" Click="Cancel_Click" VerticalAlignment="Center"
+                AutomationProperties.Name="Close">
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE8BB;" FontSize="10"/>
+        </Button>
+      </Grid>
+    </Border>
+    <Border Grid.Row="0" Height="3" VerticalAlignment="Bottom" Background="{DynamicResource Stripe}" IsHitTestVisible="False"
+            Visibility="{DynamicResource SkinOnly}"/>
+
+    <!-- Tabs -->
+    <Border Grid.Row="1" BorderBrush="{DynamicResource Frame}" BorderThickness="0,0,0,1" Padding="16,0">
+      <StackPanel Orientation="Horizontal">
+        <RadioButton x:Name="TabGeneral" Style="{DynamicResource Pivot}" Content="{local:T set.tab.general}" GroupName="tab" Checked="Tab_Checked"/>
+        <RadioButton x:Name="TabNetwork" Style="{DynamicResource Pivot}" Content="{local:T set.tab.network}" GroupName="tab" Checked="Tab_Checked"/>
+        <RadioButton x:Name="TabAppleId" Style="{DynamicResource Pivot}" Content="{local:T set.tab.appleid}" GroupName="tab" Checked="Tab_Checked"/>
+        <RadioButton x:Name="TabMta" Style="{DynamicResource Pivot}" Content="{local:T set.tab.mta}" GroupName="tab" Checked="Tab_Checked"/>
+        <RadioButton x:Name="TabPlugins" Style="{DynamicResource Pivot}" Content="{local:T set.tab.plugins}" GroupName="tab" Checked="Tab_Checked"/>
+        <RadioButton x:Name="TabStore" Style="{DynamicResource Pivot}" Content="{local:T set.tab.store}" GroupName="tab" Checked="Tab_Checked"/>
+        <RadioButton x:Name="TabHardware" Style="{DynamicResource Pivot}" Content="{local:T set.tab.hardware}" GroupName="tab" Checked="Tab_Checked"/>
+        <RadioButton x:Name="TabUpdates" Style="{DynamicResource Pivot}" Content="{local:T set.tab.updates}" GroupName="tab" Checked="Tab_Checked"/>
+      </StackPanel>
+    </Border>
+
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+      <Grid Margin="16">
+        <!-- General -->
+        <StackPanel x:Name="PageGeneral">
+          <!-- Shown only when nekodrop runs elevated: Windows then refuses Explorer drags (UIPI). -->
+          <Border x:Name="AdminHint" Style="{StaticResource CardPad}" Visibility="Collapsed">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="14"
+                         Foreground="{DynamicResource Warn}" Margin="0,0,8,0" VerticalAlignment="Top"/>
+              <TextBlock Text="{local:T set.adminDrag}" Style="{StaticResource Sub12}" TextWrapping="Wrap"/>
+            </DockPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <TextBlock Text="{local:T set.name}" Style="{StaticResource T13S}"/>
+              <TextBlock Text="{local:T set.nameHint}" Style="{StaticResource Sub12}" Margin="0,2,0,8"/>
+              <TextBox x:Name="NameBox" Style="{DynamicResource WinTextBox}" MaxLength="40"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Style="{DynamicResource WinButton}" Content="{local:T main.change}" Click="Browse_Click"
+                      VerticalAlignment="Center" Margin="12,0,0,0"/>
+              <StackPanel>
+                <TextBlock Text="{local:T set.folder}" Style="{StaticResource T13S}"/>
+                <TextBlock x:Name="FolderText" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <DockPanel>
+              <CheckBox x:Name="SortReceivedFilesBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+              <TextBlock Text="{local:T set.sortReceivedFiles}" Style="{StaticResource T13S}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}" Visibility="{Binding IsChecked, ElementName=SortReceivedFilesBox, Converter={StaticResource SortVisibility}}">
+            <DockPanel>
+              <ComboBox x:Name="SortLanguageBox" DockPanel.Dock="Right" Style="{DynamicResource WinCombo}" MinWidth="130" VerticalAlignment="Center" Margin="12,0,0,0"/>
+              <TextBlock Text="{local:T set.sortFolderLanguage}" Style="{StaticResource T13S}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <DockPanel>
+              <ComboBox x:Name="LanguageBox" DockPanel.Dock="Right" Style="{DynamicResource WinCombo}" MinWidth="130" VerticalAlignment="Center">
+                <ComboBoxItem Tag="auto" Content="{local:T lang.auto}"/>
+                <ComboBoxItem Tag="zh" Content="简体中文"/>
+                <ComboBoxItem Tag="en" Content="English"/>
+                <ComboBoxItem Tag="zh-Hant" Content="繁體中文"/>
+                <ComboBoxItem Tag="fr" Content="Français"/>
+                <ComboBoxItem Tag="es" Content="Español"/>
+                <ComboBoxItem Tag="ko" Content="한국어"/>
+                <ComboBoxItem Tag="ja" Content="日本語"/>
+                <ComboBoxItem Tag="ru" Content="Русский"/>
+                <ComboBoxItem Tag="uk" Content="Українська"/>
+              </ComboBox>
+              <TextBlock Text="{local:T set.language}" Style="{StaticResource T13S}" VerticalAlignment="Center"/>
+            </DockPanel>
+          </Border>
+          <Border x:Name="ThemeCard" Style="{StaticResource CardPad}">
+            <StackPanel>
+              <DockPanel>
+                <WrapPanel x:Name="AccentPanel" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                           MaxWidth="345"/>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                  <TextBlock Text="{local:T set.accent}" Style="{StaticResource T13S}"/>
+                  <TextBlock Text="{local:T set.accentHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,10"/>
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                  <Button x:Name="ThemeRemoveButton" Style="{DynamicResource WinButton}" Content="{local:T set.themeRemove}"
+                          Click="RemoveTheme_Click" Padding="8,4" Margin="0,0,6,0" Visibility="Collapsed"/>
+                  <Button Style="{DynamicResource WinButton}" Content="{local:T set.themeImport}"
+                          Click="ImportTheme_Click" Padding="8,4" Margin="0,0,4,0"/>
+                  <Button Style="{DynamicResource QuietButton}" Content="{local:T set.themeFolder}"
+                          Click="OpenThemesFolder_Click" Padding="6,4"/>
+                </StackPanel>
+                <TextBlock x:Name="ThemeDropHint" Text="{local:T set.themeDropHint}" Style="{StaticResource Dim11}"
+                           VerticalAlignment="Center" TextWrapping="Wrap"/>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource CardPad}">
+            <DockPanel>
+              <Border DockPanel.Dock="Right" Style="{DynamicResource SegmentBox}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                  <RadioButton x:Name="HubAuto" Style="{DynamicResource Segment}" Content="{local:T set.hubIcon.auto}" GroupName="hub"/>
+                  <RadioButton x:Name="HubDesktop" Style="{DynamicResource Segment}" Content="{local:T set.hubIcon.desktop}" Tag="&#xE7F4;" GroupName="hub"/>
+                  <RadioButton x:Name="HubLaptop" Style="{DynamicResource Segment}" Content="{local:T set.hubIcon.laptop}" Tag="&#xE7F8;" GroupName="hub"/>
+                </StackPanel>
+              </Border>
+              <TextBlock Text="{local:T set.hubIcon}" Style="{StaticResource T13S}" VerticalAlignment="Center"/>
+            </DockPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <DockPanel>
+              <Border DockPanel.Dock="Right" Style="{DynamicResource SegmentBox}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                  <RadioButton x:Name="TrayColour" Style="{DynamicResource Segment}" Content="{local:T set.trayIcon.colour}" GroupName="tray"/>
+                  <RadioButton x:Name="TrayMono" Style="{DynamicResource Segment}" Content="{local:T set.trayIcon.mono}" GroupName="tray"/>
+                </StackPanel>
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{local:T set.trayIcon}" Style="{StaticResource T13S}"/>
+                <TextBlock Text="{local:T set.trayIconHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <DockPanel>
+                <CheckBox x:Name="StartupBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}"/>
+                <TextBlock Text="{local:T set.startup}" FontSize="13" FontWeight="Medium" VerticalAlignment="Center"/>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="HotkeyBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}"/>
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{local:T set.hotkey}" FontSize="13" FontWeight="Medium" VerticalAlignment="Center"/>
+                    <!-- Click, then press the new keys (Esc cancels) -->
+                    <Button x:Name="HotkeyRecorder" Style="{DynamicResource WinButton}" Padding="8,2" Margin="8,0,0,0" MinWidth="110"
+                            Click="HotkeyRecorder_Click" PreviewKeyDown="HotkeyRecorder_KeyDown" LostKeyboardFocus="HotkeyRecorder_LostFocus"
+                            ToolTip="{local:T set.hotkeyRecordTip}">
+                      <TextBlock x:Name="HotkeyText" FontFamily="Consolas" FontSize="11"/>
+                    </Button>
+                    <Button Style="{DynamicResource QuietButton}" Content="{local:T set.hotkeyReset}" Click="HotkeyReset_Click"
+                            Padding="6,2" Margin="4,0,0,0"/>
+                  </StackPanel>
+                  <TextBlock Text="{local:T set.hotkeyHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="ShowSpeedBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.showSpeed}" FontSize="13" FontWeight="Medium"/>
+                  <TextBlock Text="{local:T set.showSpeedHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="DragFloatBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"
+                          Checked="DragFloat_Changed" Unchecked="DragFloat_Changed"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.dragFloat}" FontSize="13" FontWeight="Medium"/>
+                  <TextBlock Text="{local:T set.dragFloatHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+              <DockPanel x:Name="DragFloatDockRow" Margin="0,10,0,0">
+                <Border DockPanel.Dock="Right" Style="{DynamicResource SegmentBox}" VerticalAlignment="Center" Margin="12,0,0,0">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="DockRight" Style="{DynamicResource Segment}" Content="{local:T set.dragFloatDock.right}" GroupName="dragdock" Checked="DockEdited"/>
+                    <RadioButton x:Name="DockLeft" Style="{DynamicResource Segment}" Content="{local:T set.dragFloatDock.left}" GroupName="dragdock" Checked="DockEdited"/>
+                    <RadioButton x:Name="DockTop" Style="{DynamicResource Segment}" Content="{local:T set.dragFloatDock.top}" GroupName="dragdock" Checked="DockEdited"/>
+                    <RadioButton x:Name="DockBottom" Style="{DynamicResource Segment}" Content="{local:T set.dragFloatDock.bottom}" GroupName="dragdock" Checked="DockEdited"/>
+                  </StackPanel>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{local:T set.dragFloatDock}" FontSize="12" FontWeight="Medium"/>
+                  <TextBlock Text="{local:T set.dragFloatDockHint}" Style="{StaticResource Dim11}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="FinderLookBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.finderLook}" FontSize="13" FontWeight="Medium"/>
+                  <TextBlock Text="{local:T set.finderLookHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <DockPanel>
+                <Button x:Name="DefaultClearBtn" DockPanel.Dock="Right" Style="{DynamicResource QuietButton}"
+                        Content="{local:T def.clearAll}" Click="DefaultClear_Click" Padding="8,3" FontSize="11"
+                        VerticalAlignment="Center" Visibility="Collapsed"/>
+                <TextBlock Text="{local:T set.defaultDevices}" Style="{StaticResource T13S}" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock Text="{local:T set.defaultDevicesHint}" Style="{StaticResource Sub12}" Margin="0,3,0,10" TextWrapping="Wrap"/>
+              <DockPanel Margin="0,0,0,10">
+                <Button x:Name="DefaultAddBtn" DockPanel.Dock="Right" Style="{DynamicResource WinButton}"
+                        Content="{local:T def.add}" Click="DefaultAdd_Click" Padding="12,5" Margin="8,0,0,0"/>
+                <ComboBox x:Name="DefaultAddBox" Style="{DynamicResource WinCombo}"/>
+              </DockPanel>
+              <StackPanel x:Name="DefaultDevicesPanel"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Network and receiving -->
+        <StackPanel x:Name="PageNetwork" Visibility="Collapsed">
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <TextBlock Text="{local:T set.network}" Style="{StaticResource T13S}" Margin="0,0,0,2"/>
+              <RadioButton x:Name="ModeConcurrent" Style="{DynamicResource ModeCard}" GroupName="mode"
+                           Content="{local:T mode.concurrent}" Tag="{local:T mode.concurrent.hint}"/>
+              <RadioButton x:Name="ModeOnDemand" Style="{DynamicResource ModeCard}" GroupName="mode"
+                           Content="{local:T mode.ondemand}" Tag="{local:T mode.ondemand.hint}"/>
+              <RadioButton x:Name="ModeOff" Style="{DynamicResource ModeCard}" GroupName="mode"
+                           Content="{local:T mode.off}" Tag="{local:T mode.off.hint}"/>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="KeepMacBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.keepMac}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock Text="{local:T set.keepMac.short}" Style="{StaticResource Sub12}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="QuickReleaseBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.quickRelease}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock Text="{local:T set.quickRelease.short}" Style="{StaticResource Sub12}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <Border DockPanel.Dock="Right" Style="{DynamicResource SegmentBox}" VerticalAlignment="Center" Margin="12,0,0,0">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="Idle15" Style="{DynamicResource Segment}" Content="15s" GroupName="idlesec"/>
+                    <RadioButton x:Name="Idle30" Style="{DynamicResource Segment}" Content="30s" GroupName="idlesec"/>
+                    <RadioButton x:Name="Idle60" Style="{DynamicResource Segment}" Content="60s" GroupName="idlesec"/>
+                    <RadioButton x:Name="Idle90" Style="{DynamicResource Segment}" Content="90s" GroupName="idlesec"/>
+                  </StackPanel>
+                </Border>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.idleTimeout}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock Text="{local:T set.idleTimeout.short}" Style="{StaticResource Sub12}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <DockPanel>
+                <Border DockPanel.Dock="Right" Style="{DynamicResource SegmentBox}" VerticalAlignment="Center" Margin="12,0,0,0">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="AutoAcceptOff" Style="{DynamicResource Segment}" Content="{local:T set.autoAccept.off}" GroupName="autoaccept"/>
+                    <RadioButton x:Name="AutoAcceptContacts" Style="{DynamicResource Segment}" Content="{local:T set.autoAccept.contacts}" GroupName="autoaccept"/>
+                    <RadioButton x:Name="AutoAcceptEveryone" Style="{DynamicResource Segment}" Content="{local:T set.autoAccept.everyone}" GroupName="autoaccept"/>
+                  </StackPanel>
+                </Border>
+                <TextBlock Text="{local:T set.autoAccept}" Style="{StaticResource T13S}" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock Text="{local:T set.autoAcceptHint}" Style="{StaticResource Sub12}" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <TextBlock Text="{local:T set.mediaTitle}" Style="{StaticResource T13S}" Margin="0,0,0,10"/>
+              <DockPanel>
+                <Border DockPanel.Dock="Right" Style="{DynamicResource SegmentBox}" VerticalAlignment="Center" Margin="12,0,0,0">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="MediaCompatible" Style="{DynamicResource Segment}" Content="{local:T set.media.compatible}" GroupName="mediafmt"/>
+                    <RadioButton x:Name="MediaOriginal" Style="{DynamicResource Segment}" Content="{local:T set.media.original}" GroupName="mediafmt"/>
+                  </StackPanel>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{local:T set.mediaFormat}" FontSize="13" FontWeight="Medium"/>
+                  <TextBlock Text="{local:T set.mediaFormatHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="AutoConvertHeicBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.autoHeic}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock Text="{local:T set.autoHeicHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="AutoCopyTextBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.autoCopyText}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock Text="{local:T set.autoCopyTextHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="PreserveTimestampsBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.preserveTimestamps}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock Text="{local:T set.preserveTimestampsHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <DockPanel>
+                <Button x:Name="TrustedAdd" DockPanel.Dock="Right" Style="{DynamicResource WinButton}" Content="{local:T set.trustedAdd}"
+                        Padding="10,4,10,4" Click="TrustedAdd_Click"/>
+                <TextBlock x:Name="TrustedTitle" Style="{StaticResource T13S}" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock x:Name="TrustedEmpty" Text="{local:T set.trustedNone}" Style="{StaticResource Dim11}" FontSize="12" Margin="0,8,0,0"/>
+              <StackPanel x:Name="TrustedList" Margin="0,4,0,0"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Apple ID and Contacts Only -->
+        <StackPanel x:Name="PageAppleId" Visibility="Collapsed">
+          <Border Style="{StaticResource CardPad}">
+            <DockPanel>
+              <CheckBox x:Name="AppleIdOnBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"
+                        Checked="AppleIdOn_Changed" Unchecked="AppleIdOn_Changed"/>
+              <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{local:T aid.on}" Style="{StaticResource T13S}"/>
+                  <Border Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Frame}" BorderThickness="{DynamicResource SkinOutline}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{local:T aid.experimental}" FontSize="11" Foreground="{DynamicResource Warn}"/>
+                  </Border>
+                </StackPanel>
+                <TextBlock Text="{local:T aid.onHint}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <StackPanel x:Name="AppleIdBody">
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <TextBlock Text="{local:T aid.who}" Style="{StaticResource T13S}" Margin="0,0,0,2"/>
+              <RadioButton x:Name="ReceiveEveryone" Style="{DynamicResource ModeCard}" GroupName="receive"
+                           Content="{local:T aid.everyone}" Tag="{local:T aid.everyoneHint}"/>
+              <RadioButton x:Name="ReceiveContacts" Style="{DynamicResource ModeCard}" GroupName="receive"
+                           Content="{local:T aid.contacts}" Tag="{local:T aid.contactsHint}"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <TextBlock Text="{local:T aid.identity}" Style="{StaticResource T13S}"/>
+              <TextBlock x:Name="IdentityText" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,4,0,10"/>
+              <WrapPanel>
+                <Button x:Name="SignInButton" Style="{DynamicResource WinPrimary}" Content="{local:T aid.signInButton}" Click="SignIn_Click"
+                        Padding="12,6" Margin="0,0,8,8"/>
+                <Button Style="{DynamicResource WinButton}" Content="{local:T aid.importMac}" Click="ImportMac_Click" Padding="12,6" Margin="0,0,8,8"/>
+                <Button x:Name="ContactsButton" Style="{DynamicResource WinButton}" Content="{local:T aid.importContacts}" Click="ImportContacts_Click"
+                        Padding="12,6" Margin="0,0,8,8"/>
+                <Button x:Name="ExportAppleIdLogButton" Style="{DynamicResource QuietButton}" Content="{local:T aid.exportLog}" Click="ExportAppleIdLog_Click"
+                        Padding="12,6" Margin="0,0,8,8"/>
+                <Button x:Name="SignOutButton" Style="{DynamicResource QuietButton}" Content="{local:T aid.signOut}" Click="SignOut_Click"
+                        Padding="12,6" Margin="0,0,0,8"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <!-- Sign-in headers by hand (#166): empty keeps the defaults. -->
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <TextBlock Text="{local:T aid.headers}" Style="{StaticResource T13S}"/>
+              <TextBlock Text="{local:T aid.headersHint}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+              <TextBlock Text="Client Info (X-MMe-Client-Info)" Style="{StaticResource Sub12}" Margin="0,0,0,4"/>
+              <TextBox x:Name="AppleIdClientInfoBox" Style="{DynamicResource WinTextBox}" MaxLength="256"/>
+              <TextBlock Text="User-Agent" Style="{StaticResource Sub12}" Margin="0,8,0,4"/>
+              <TextBox x:Name="AppleIdUserAgentBox" Style="{DynamicResource WinTextBox}" MaxLength="256"/>
+              <TextBlock x:Name="AppleIdHeadersDefault" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <TextBlock Text="{local:T aid.howTitle}" Style="{StaticResource T13S}"/>
+              <TextBlock Text="{local:T aid.howAppleId}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+              <TextBlock Text="{local:T aid.howMac}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+              <TextBlock Text="{local:T aid.howNote}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Border>
+          </StackPanel>
+          <!-- Xiaomi account for Xiaomi Share (HyperOS Lyra), kept with the other accounts. -->
+          <Border Style="{StaticResource CardPad}">
+            <DockPanel>
+              <Button x:Name="XiaomiAccountButton" DockPanel.Dock="Right" Style="{DynamicResource WinButton}"
+                      Height="30" MinWidth="110" Padding="11,0" Margin="12,0,0,0" VerticalAlignment="Center"
+                      Click="XiaomiAccount_Click" Content="{local:T mx.lyra.account}"/>
+              <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{local:T acct.xiaomi}" Style="{StaticResource T13S}"/>
+                  <Border Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Frame}"
+                          BorderThickness="{DynamicResource SkinOutline}" CornerRadius="4" Padding="6,1"
+                          Margin="8,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{local:T aid.experimental}" FontSize="11" Foreground="{DynamicResource Warn}"/>
+                  </Border>
+                </StackPanel>
+                <TextBlock x:Name="XiaomiAccountStatus" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- OPPO Share (MTA v2), the other share protocols and relay rules -->
+        <StackPanel x:Name="PageMta" Visibility="Collapsed">
+          <Border Style="{StaticResource CardPad}">
+            <DockPanel>
+              <CheckBox x:Name="MtaOnBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"
+                        Checked="MtaOn_Changed" Unchecked="MtaOn_Changed"/>
+              <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{local:T mta.on}" Style="{StaticResource T13S}"/>
+                  <Border Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Frame}" BorderThickness="{DynamicResource SkinOutline}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{local:T aid.experimental}" FontSize="11" Foreground="{DynamicResource Warn}"/>
+                  </Border>
+                </StackPanel>
+                <TextBlock Text="{local:T mta.onHint}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                <TextBlock x:Name="MtaShortName" Style="{StaticResource Sub12}" Foreground="{DynamicResource Warn}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <StackPanel x:Name="MtaBody">
+            <Border Style="{StaticResource CardPad}">
+              <StackPanel>
+                <TextBlock Text="{local:T mta.diagTitle}" Style="{StaticResource T13S}"/>
+                <TextBlock Text="{local:T mta.diagHint}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,4,0,10"/>
+                <StackPanel Orientation="Horizontal">
+                  <Button x:Name="MtaDiagButton" Style="{DynamicResource WinButton}" Content="{local:T mta.diagButton}" Click="MtaDiag_Click" Padding="12,6"/>
+                  <TextBlock x:Name="MtaDiagStatus" Style="{StaticResource Sub12}" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardPad}">
+              <StackPanel>
+                <TextBlock Text="{local:T mta.howTitle}" Style="{StaticResource T13S}"/>
+                <TextBlock Text="{local:T mta.howBody}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <Border Style="{StaticResource CardPad}">
+            <DockPanel>
+              <CheckBox x:Name="LocalSendOnBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"
+                        Checked="RelayInputs_Changed" Unchecked="RelayInputs_Changed"/>
+              <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{local:T ls.on}" Style="{StaticResource T13S}"/>
+                  <Border Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Frame}" BorderThickness="{DynamicResource SkinOutline}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{local:T aid.experimental}" FontSize="11" Foreground="{DynamicResource Warn}"/>
+                  </Border>
+                </StackPanel>
+                <TextBlock Text="{local:T ls.onHint}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <DockPanel>
+                <CheckBox x:Name="QuickShareOnBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{local:T qs.on}" Style="{StaticResource T13S}"/>
+                    <Border Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Frame}" BorderThickness="{DynamicResource SkinOutline}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                      <TextBlock Text="{local:T aid.experimental}" FontSize="11" Foreground="{DynamicResource Warn}"/>
+                    </Border>
+                  </StackPanel>
+                  <TextBlock Text="{local:T qs.hint}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <DockPanel>
+                <CheckBox x:Name="HuaweiShareOnBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{local:T hw.on}" Style="{StaticResource T13S}"/>
+                    <Border Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Frame}" BorderThickness="{DynamicResource SkinOutline}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                      <TextBlock Text="{local:T aid.experimental}" FontSize="11" Foreground="{DynamicResource Warn}"/>
+                    </Border>
+                  </StackPanel>
+                  <TextBlock Text="{local:T hw.hint}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <DockPanel>
+                <CheckBox x:Name="XiaomiShareOnBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}"
+                          Margin="12,0,0,0"/>
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{local:T mx.on}" Style="{StaticResource T13S}"/>
+                    <Border Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Frame}"
+                            BorderThickness="{DynamicResource SkinOutline}" CornerRadius="4" Padding="6,1"
+                            Margin="8,0,0,0" VerticalAlignment="Center">
+                      <TextBlock Text="{local:T aid.experimental}" FontSize="11" Foreground="{DynamicResource Warn}"/>
+                    </Border>
+                  </StackPanel>
+                  <TextBlock Text="{local:T mx.onHint}" Style="{StaticResource Sub12}" TextWrapping="Wrap"
+                             Margin="0,2,0,0"/>
+                  <TextBlock Text="{local:T mx.deviceName}" Style="{StaticResource Sub12}"
+                             TextWrapping="Wrap" Margin="0,6,0,0"
+                             Foreground="{DynamicResource Warn}"/>
+                </StackPanel>
+              </DockPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <Button x:Name="XiaomiAccountShortcutButton" Style="{DynamicResource WinButton}"
+                        Height="30" MinWidth="132" Padding="11,0"
+                        Click="XiaomiAccount_Click" Content="{local:T mx.lyra.account}"/>
+                <Button x:Name="XiaomiReceiveQrButton" Style="{DynamicResource WinButton}"
+                        Height="30" MinWidth="132" Padding="11,0"
+                        Margin="8,0,0,0" Click="XiaomiPairing_Click"
+                        Content="{local:T mx.showQr}"/>
+                <Button x:Name="XiaomiSystemSendButton" Style="{DynamicResource WinButton}"
+                        Height="30" MinWidth="150" Padding="13,0" Margin="8,0,0,0"
+                        Click="XiaomiLyraSend_Click" Content="{local:T mx.lyra.send}"/>
+              </StackPanel>
+              <TextBlock x:Name="XiaomiSystemSendHint" Style="{StaticResource Sub12}" TextWrapping="Wrap"
+                         Margin="0,7,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <DockPanel>
+                <CheckBox x:Name="MtaRelayBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"
+                          Checked="MtaRelay_Changed" Unchecked="MtaRelay_Changed"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T relay.title}" Style="{StaticResource T13S}"/>
+                  <TextBlock Text="{local:T relay.hint}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <StackPanel x:Name="RelayBody" Margin="0,12,0,0">
+                <!-- Who goes to whom: sources, this PC, destinations (drawn in RenderRelayFlow). -->
+                <Border BorderBrush="{DynamicResource Frame}" BorderThickness="{DynamicResource SkinLine}" CornerRadius="8" Padding="10"
+                        Background="{DynamicResource DialogSurface}">
+                  <Canvas x:Name="RelayFlow" Height="80" SizeChanged="RelayFlow_SizeChanged"/>
+                </Border>
+                <StackPanel x:Name="RelayRuleList" Margin="0,10,0,0"/>
+                <Grid Margin="0,10,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <ComboBox x:Name="RelayFromBox" Style="{DynamicResource WinCombo}" ToolTip="{local:T relay.from}"/>
+                  <TextBlock Grid.Column="1" Text="→" FontSize="14" Margin="8,0" VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/>
+                  <ComboBox x:Name="RelayToBox" Grid.Column="2" Style="{DynamicResource WinCombo}" ToolTip="{local:T relay.to}"/>
+                </Grid>
+                <WrapPanel Margin="0,8,0,0">
+                  <Button Style="{DynamicResource WinButton}" Content="{local:T relay.add}" Click="RelayAdd_Click" Padding="12,6" Margin="0,0,8,0"/>
+                  <Button Style="{DynamicResource WinButton}" Content="{local:T relay.addBoth}" Click="RelayAddBoth_Click" Padding="12,6" Margin="0,0,8,0"/>
+                  <Button x:Name="RelayScanButton" Style="{DynamicResource WinButton}" Content="{local:T relay.scan}" Click="RelayScan_Click" Padding="12,6"/>
+                </WrapPanel>
+                <TextBlock x:Name="RelayStatus" Style="{StaticResource Sub12}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+                <DockPanel x:Name="MtaKeepLocalRow">
+                  <CheckBox x:Name="MtaRelayKeepLocalBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                  <StackPanel>
+                    <TextBlock Text="{local:T mta.keepLocal}" FontSize="13" FontWeight="Medium"/>
+                    <TextBlock Text="{local:T mta.keepLocalHint}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                  </StackPanel>
+                </DockPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <!-- Third-party protocol modules and their settings (SettingsWindow.Store.cs) -->
+          <StackPanel x:Name="PluginProtocolCards"/>
+        </StackPanel>
+
+        <!-- Card and advanced -->
+        <StackPanel x:Name="PageHardware" Visibility="Collapsed">
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <DockPanel>
+                <Border x:Name="CardBadge" DockPanel.Dock="Right" CornerRadius="10" Padding="8,2" VerticalAlignment="Center"
+                        BorderBrush="{DynamicResource Frame}" BorderThickness="{DynamicResource SkinOutline}">
+                  <TextBlock x:Name="CardBadgeText" FontSize="11" FontWeight="Medium"/>
+                </Border>
+                <TextBlock Text="{local:T set.card}" Style="{StaticResource T13S}" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock x:Name="CardStatus" FontSize="13" Foreground="{DynamicResource Text2}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+              <StackPanel x:Name="CardManual" Margin="0,10,0,0">
+                <TextBlock Text="{local:T set.card.hint}" Style="{StaticResource Sub12}"/>
+                <ComboBox x:Name="CardBox" Style="{DynamicResource WinCombo}" DisplayMemberPath="Label" Margin="0,8,0,0"/>
+                <ComboBox x:Name="ModelBox" Style="{DynamicResource WinCombo}" DisplayMemberPath="Label" Margin="0,8,0,0"/>
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                  <Button x:Name="CardApply" Style="{DynamicResource WinPrimary}" Content="{local:T set.card.apply}" Click="CardApply_Click"/>
+                  <Button x:Name="CardAuto" Style="{DynamicResource WinButton}" Content="{local:T set.card.auto}" Click="CardAuto_Click" Margin="8,0,0,0"/>
+                </StackPanel>
+                <TextBlock x:Name="CardError" Style="{StaticResource Sub12}" Margin="0,6,0,0"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <TextBlock Text="{local:T set.experimental}" Style="{StaticResource T13S}" Margin="0,0,0,10"/>
+              <TextBlock x:Name="OptionsUnsupportedNote" Text="{local:T set.optionsUnsupported}" Style="{StaticResource Sub12}"
+                         Margin="0,0,0,10" TextWrapping="Wrap" Visibility="Collapsed"/>
+              <DockPanel>
+                <CheckBox x:Name="DataPlaneAccelBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.dataPlaneAccel}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock Text="{local:T set.dataPlaneAccel.short}" Style="{StaticResource Sub12}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="StationWifi6Box" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.stationWifi6}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock Text="{local:T set.stationWifi6.short}" Style="{StaticResource Sub12}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="CoexPlanBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.coexPlan}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock Text="{local:T set.coexPlan.short}" Style="{StaticResource Sub12}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="FastUnlockBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.fastUnlock}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock Text="{local:T set.fastUnlock.short}" Style="{StaticResource Sub12}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="HighThroughputBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.highThroughput}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock Text="{local:T set.highThroughput.short}" Style="{StaticResource Sub12}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <ComboBox x:Name="PinChannelBox" DockPanel.Dock="Right" Style="{DynamicResource WinCombo}" MinWidth="120"
+                          VerticalAlignment="Center" Margin="12,0,0,0">
+                  <ComboBoxItem Tag="0" Content="{local:T set.pinChannel.auto}"/>
+                  <ComboBoxItem Tag="6" Content="6"/>
+                  <ComboBoxItem Tag="44" Content="44"/>
+                  <ComboBoxItem Tag="149" Content="149"/>
+                </ComboBox>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.pinChannel}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock Text="{local:T set.pinChannel.short}" Style="{StaticResource Sub12}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Style="{DynamicResource WinButton}" Content="{local:T tray.report}" Click="Report_Click"/>
+              <TextBlock Text="{local:T set.diagnostics}" FontSize="13" FontWeight="Medium" VerticalAlignment="Center"/>
+            </DockPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Installed modules (SettingsWindow.Store.cs) -->
+        <StackPanel x:Name="PagePlugins" Visibility="Collapsed">
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <TextBlock Text="{local:T store.installedTitle}" Style="{StaticResource T13S}"/>
+              <TextBlock Text="{local:T store.hint}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+              <WrapPanel x:Name="PluginUpdateRow" Margin="0,10,0,0" Visibility="Collapsed">
+                <Button x:Name="PluginUpdateAll" Style="{DynamicResource WinPrimary}" Click="PluginUpdateAll_Click" Margin="0,0,8,0" Visibility="Collapsed"/>
+                <Button x:Name="PluginUpdateCheck" Style="{DynamicResource WinButton}" Content="{local:T store.checkUpdates}" Click="PluginUpdateCheck_Click"/>
+              </WrapPanel>
+              <TextBlock x:Name="PluginStatus" Style="{StaticResource Dim11}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{DynamicResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,10">
+            <WrapPanel x:Name="StoreCategories" Orientation="Horizontal"/>
+          </Border>
+          <Border x:Name="StorePendingBar" Style="{StaticResource CardPad}" Visibility="Collapsed">
+            <DockPanel>
+              <Button x:Name="StoreApplyButton" DockPanel.Dock="Right" Style="{DynamicResource WinPrimary}" Content="{local:T store.apply}"
+                      Click="StoreApply_Click" VerticalAlignment="Center" Margin="8,0,0,0"/>
+              <Button DockPanel.Dock="Right" Style="{DynamicResource WinButton}" Content="{local:T store.discard}"
+                      Click="StoreDiscard_Click" VerticalAlignment="Center" Margin="8,0,0,0"/>
+              <TextBlock x:Name="StorePendingText" Style="{StaticResource Sub12}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+          </Border>
+          <StackPanel x:Name="StoreList"/>
+        </StackPanel>
+
+        <!-- Online store (SettingsWindow.Store.cs) -->
+        <StackPanel x:Name="PageStore" Visibility="Collapsed">
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{DynamicResource WinButton}" Content="{local:T store.refresh}"
+                        Click="OnlineRefresh_Click" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T store.title}" Style="{StaticResource T13S}"/>
+                  <TextBlock Text="{local:T store.online.hint}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <WrapPanel Margin="0,10,0,0">
+                <Button Style="{DynamicResource WinButton}" Content="{local:T store.fromFile}" Click="StoreFromFile_Click" Margin="0,0,8,0"/>
+                <Button Style="{DynamicResource WinButton}" Content="{local:T store.submit}" Click="StoreSubmit_Click"/>
+              </WrapPanel>
+              <TextBlock x:Name="OnlineStatus" Style="{StaticResource Dim11}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <TextBlock Text="{local:T store.source.title}" Style="{StaticResource T13S}"/>
+              <TextBlock Text="{local:T store.source.hint}" Style="{StaticResource Sub12}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+              <DockPanel Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" Style="{DynamicResource WinButton}" Content="{local:T store.source.add}"
+                        Click="SourceAdd_Click" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                <TextBox x:Name="SourceBox" Style="{DynamicResource WinTextBox}" MaxLength="200"/>
+              </DockPanel>
+              <StackPanel x:Name="SourceList"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{DynamicResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,10">
+            <WrapPanel x:Name="OnlineCategories" Orientation="Horizontal"/>
+          </Border>
+          <StackPanel x:Name="OnlineList"/>
+        </StackPanel>
+
+        <!-- About and updates -->
+        <StackPanel x:Name="PageUpdates" Visibility="Collapsed">
+          <Border Style="{StaticResource CardPad}">
+            <StackPanel>
+              <DockPanel>
+                <Button x:Name="CheckNowButton" DockPanel.Dock="Right" Style="{DynamicResource WinButton}" Content="{local:T set.checkNow}"
+                        Click="CheckNow_Click" VerticalAlignment="Center"/>
+                <StackPanel>
+                  <TextBlock x:Name="VersionText" FontSize="14" FontWeight="SemiBold"/>
+                  <TextBlock Text="Windows 10 / 11 x64" Style="{StaticResource Sub12}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <!-- What the last check found -->
+              <Border x:Name="UpdateBox" CornerRadius="8" Padding="10" Margin="0,12,0,0" Background="{DynamicResource AccentSubtle}"
+                      BorderBrush="{DynamicResource Frame}" BorderThickness="{DynamicResource SkinOutline}" Visibility="Collapsed">
+                <StackPanel>
+                  <DockPanel>
+                    <Button x:Name="OpenReleasesButton" DockPanel.Dock="Right" Style="{DynamicResource WinButton}" Content="{local:T update.openReleases}"
+                            Click="OpenReleases_Click" Visibility="Collapsed" Margin="8,0,0,0"/>
+                    <TextBlock x:Name="UpdateStatus" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                  </DockPanel>
+                  <Border x:Name="UpdateBarBox" Height="6" CornerRadius="3" Background="{DynamicResource Border}" Margin="0,8,0,0" Visibility="Collapsed">
+                    <local:Bar x:Name="UpdateBar" Fill="{DynamicResource Accent}"/>
+                  </Border>
+                </StackPanel>
+              </Border>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="CheckUpdatesBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}"/>
+                <TextBlock Text="{local:T set.checkUpdates}" FontSize="13" VerticalAlignment="Center"/>
+              </DockPanel>
+              <DockPanel Margin="0,12,0,0">
+                <CheckBox x:Name="PreviewUpdatesBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.previewUpdates}" FontSize="13"/>
+                  <TextBlock Text="{local:T set.updates.hint}" Style="{StaticResource Sub12}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <DockPanel Margin="0,12,0,0">
+                <ComboBox x:Name="UpdateSourceBox" DockPanel.Dock="Right" Style="{DynamicResource WinCombo}" VerticalAlignment="Center"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.updateSource}" FontSize="13"/>
+                  <TextBlock Text="{local:T set.updateSourceHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <CheckBox x:Name="DeleteInstallerBox" DockPanel.Dock="Right" Style="{DynamicResource WinToggle}" Margin="12,0,0,0"/>
+                <StackPanel>
+                  <TextBlock Text="{local:T set.deleteInstaller}" FontSize="13"/>
+                  <TextBlock Text="{local:T set.deleteInstallerHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <Border Style="{DynamicResource Rule}" Margin="0,12"/>
+              <DockPanel>
+                <Border DockPanel.Dock="Right" Style="{DynamicResource SegmentBox}" VerticalAlignment="Center" Margin="12,0,0,0">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="UpdateWindow" Style="{DynamicResource Segment}" Content="{local:T set.updateLaunch.window}" GroupName="updatelaunch"/>
+                    <RadioButton x:Name="UpdateTray" Style="{DynamicResource Segment}" Content="{local:T set.updateLaunch.tray}" GroupName="updatelaunch"/>
+                  </StackPanel>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{local:T set.updateLaunch}" FontSize="13" FontWeight="Medium"/>
+                  <TextBlock Text="{local:T set.updateLaunchHint}" Style="{StaticResource Sub12}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+
+    <!-- Footer -->
+    <Border Grid.Row="3" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Frame}" BorderThickness="0,1,0,0" Padding="16,0">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Style="{DynamicResource WinButton}" Content="{local:T set.cancel}" Click="Cancel_Click" Padding="16,8" IsCancel="True"/>
+          <Button Style="{DynamicResource WinPrimary}" Content="{local:T set.save}" Click="Save_Click" Padding="16,8" Margin="8,0,0,0" IsDefault="True"/>
+        </StackPanel>
+        <TextBlock x:Name="SavedText" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Success}" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

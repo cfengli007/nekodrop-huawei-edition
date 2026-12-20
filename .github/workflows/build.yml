@@ -1,0 +1,333 @@
+# Builds the installer on a clean Windows machine with scripts\build-installer.ps1,
+# has SignPath sign it, and uploads it as the "installer" artifact. A tag push
+# runs this through release.yml, which then publishes the release.
+#
+# Signing needs the repository secret SIGNPATH_API_TOKEN. Without it the
+# installer is uploaded unsigned and the job says so; nothing else changes.
+name: build
+on:
+  push:
+    branches: [feat/rust-frontend-migration, feat/gpui-native]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/build.yml'
+      - 'NekoDrop.sln'
+      - 'app/**'
+      - 'ui/**'
+      - 'sdk/plugin-dotnet/**'
+      - 'installer/**'
+      - 'driver/regproxy/regproxy_ioctl.h'
+      - 'driver/regproxy/winawdl_regproxy.inf'
+      - 'radiocommon/**'
+      - 'rust/**'
+      - 'driver/winusb/**'
+      - 'mtradio/src/**'
+      - 'mtradio/radio.json'
+      - 'mtkradio/radio.json'
+      - 'iwxradio/src/**'
+      - 'iwxradio/radio.json'
+      - 'rtw89radio/**'
+      - 'scripts/**'
+  workflow_call:
+    outputs:
+      signed:
+        description: "'true' when the installer artifact was signed by SignPath"
+        value: ${{ jobs.installer.outputs.signed }}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rust-and-sdk:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/feat/rust-frontend-migration' || github.ref == 'refs/heads/feat/gpui-native'
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Rust stable
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default stable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo --version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Compile the embedded desktop UI
+        working-directory: ui
+        run: npm ci --no-fund --no-audit && npm run typecheck && npm run build
+      - name: Test Rust workspace
+        run: cargo test --manifest-path rust\Cargo.toml --locked --workspace
+      - name: Build Rust release binaries
+        run: cargo build --manifest-path rust\Cargo.toml --release --locked --workspace
+      - name: Run release self-tests and verify manifests
+        shell: pwsh
+        run: |
+          .\rust\target\release\nekodrop-airdrop.exe --selftest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\rust\target\release\nekodrop-flclash-link.exe --selftest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\rust\target\release\nekodrop-service.exe --selftest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\rust\target\release\nekodrop-localsend.exe --selftest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\rust\target\release\nekodrop-huaweishare.exe --selftest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\rust\target\release\nekodrop-quickshare.exe --selftest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\rust\target\release\nekodrop-mta.exe --selftest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\rust\target\release\nekodrop-xiaomi.exe --selftest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\rust\target\release\nekodrop-cli.exe selftest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\rust\target\release\nekodrop-cli.exe verify-manifests .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and run the third-party .NET SDK tests
+        run: dotnet build NekoDrop.sln -c Release && dotnet run --no-build -c Release --project sdk/plugin-dotnet/NekoDrop.PluginSdk.Tests
+      # The comparison binary is never staged or shipped with the Rust client.
+      - name: Build the reference service for same-host parity
+        run: dotnet build app/service/NekoDrop.Service.csproj -c Release
+      - name: Verify Rust vs C# --dump-radio-launches parity
+        shell: pwsh
+        run: |
+          $csExe = 'app\service\bin\Release\net8.0-windows\NekoDropService.exe'
+          if (-not (Test-Path $csExe)) { $csExe = (Get-ChildItem app\service\bin\Release -Recurse -Filter NekoDropService.exe | Select-Object -First 1 -ExpandProperty FullName) }
+          $csOut = & $csExe --dump-radio-launches
+          if ($LASTEXITCODE -ne 0) { throw "C# --dump-radio-launches failed" }
+          $rsOut = & .\rust\target\release\nekodrop-service.exe --dump-radio-launches
+          if ($LASTEXITCODE -ne 0) { throw "Rust --dump-radio-launches failed" }
+          if ($csOut.Count -ne $rsOut.Count) {
+            throw "dump-radio-launches line count mismatch: C#=$($csOut.Count) Rust=$($rsOut.Count)"
+          }
+          for ($i = 0; $i -lt $csOut.Count; $i++) {
+            if ($csOut[$i] -ne $rsOut[$i]) {
+              throw "dump-radio-launches mismatch at line $($i+1):`n  C#  : $($csOut[$i])`n  Rust: $($rsOut[$i])"
+            }
+          }
+          Write-Output "PASS: --dump-radio-launches parity ($($rsOut.Count) lines identical)"
+      - name: Client self-tests and offline snapshots
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'rust/target/release/nekodrop.exe').Path
+          $tests = @(& $exe --list-selftests | Where-Object { $_ })
+          if ($LASTEXITCODE -ne 0 -or $tests.Count -ne 30 -or @($tests | Sort-Object -Unique).Count -ne 30) {
+            throw 'Expected 30 distinct client tests'
+          }
+          foreach ($name in $tests) {
+            $p = Start-Process $exe -ArgumentList $name -NoNewWindow -PassThru
+            if (!$p.WaitForExit(180000)) { $p.Kill(); throw "$name timed out" }
+            if ($p.ExitCode -ne 0) { throw "$name failed: $($p.ExitCode)" }
+          }
+          foreach ($locale in 'zh','en') {
+            $mode = if ($locale -eq 'zh') { '--light' } else { '--dark' }
+            $accent = if ($locale -eq 'zh') { 'teal' } else { 'indigo' }
+            & $exe --snapshot "build/snapshots/$locale" --lang $locale $mode --accent $accent | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "Snapshot failed: $locale" }
+            $images = @(Get-ChildItem "build/snapshots/$locale" -Filter *.png | Where-Object Length -gt 0)
+            $expected = Get-Content scripts/desktop-snapshots.txt
+            $missing = @($expected | Where-Object { $_ -notin $images.BaseName })
+            if ($missing.Count) { throw "Missing snapshots ($locale): $missing" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-snapshots
+          path: build/snapshots
+          if-no-files-found: error
+      - name: Desktop migration and AppContainer transport smoke
+        env:
+          PYTHONUTF8: '1'
+        run: cargo build --manifest-path rust/Cargo.toml --workspace --locked --bins && python scripts/test-rust-transports.py --desktop
+      - name: Test AirDrop loopback
+        env:
+          PYTHONUTF8: '1'
+        run: python scripts/test-airdrop-loopback.py
+  rtw89:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch RTL8922AE firmware
+        shell: pwsh
+        run: .\scripts\fetch-deps.ps1 -Rtw89Only
+      - name: Build RTL8922AE radio and self-test
+        shell: pwsh
+        run: .\scripts\build-radio-rtw89.ps1
+  # RTL8832CU USB radio + WinUSB driver package. The winawdl/devourer sources
+  # are fetched (not in this repo), so this job runs the full fetch-deps.ps1.
+  rtl-usb:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch dependencies (winawdl/devourer sources and WDK)
+        shell: pwsh
+        run: .\scripts\fetch-deps.ps1
+      - name: Build RTL8832CU USB radio and offline self-tests
+        shell: pwsh
+        run: .\scripts\build-radio-rtl.ps1
+      - name: Build and sign the WinUSB driver package
+        shell: pwsh
+        run: .\scripts\package-driver.ps1
+  installer:
+    # Feature previews also exercise packaging and the plugin lifecycle, but
+    # must never receive the release signing token or trigger a release.
+    if: github.event_name != 'pull_request'
+    runs-on: windows-2025
+    outputs:
+      signed: ${{ steps.signed.outputs.signed }}
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      SIGNPATH_API_TOKEN: ${{ github.ref != 'refs/heads/feat/rust-frontend-migration' && secrets.SIGNPATH_API_TOKEN || '' }}
+      SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID || '131ebbd3-886c-49e7-b0de-b8ab275c29f1' }}
+      SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG || 'nekodrop' }}
+      SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'test-signing' }}
+      SIGNPATH_ARTIFACT_CONFIGURATION_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'github-installer' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Rust (Apple ID sign-in & backend workspace)
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc,i686-pc-windows-msvc
+          rustup default stable
+          cargo --version
+      - name: Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Fetch dependencies
+        shell: pwsh
+        run: .\scripts\fetch-deps.ps1
+      - name: Build
+        shell: pwsh
+        run: |
+          .\scripts\build-installer.ps1 -ClientBackend rust
+          if (!(Test-Path 'build\stage\nekodrop.exe') -or !(Test-Path 'build\stage\nekodrop-plugin-host.exe')) {
+            throw 'Missing native client or plugin host'
+          }
+          $setup = @(Get-ChildItem 'build\nekodrop-*-setup.exe' -File)
+          if ($setup.Count -ne 1 -or $setup[0].Length -lt 1) { throw 'Missing or ambiguous setup artifact' }
+      - name: Build and sign the WinUSB driver package (RTL8832CU USB)
+        if: github.ref != 'refs/heads/feat/rust-frontend-migration'
+        shell: pwsh
+        run: .\scripts\package-driver.ps1
+      - name: Rust backend workspace tests
+        if: github.ref != 'refs/heads/feat/rust-frontend-migration'
+        shell: pwsh
+        run: cargo test --manifest-path rust\Cargo.toml --locked --workspace
+      - name: Build native sample module
+        shell: pwsh
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml -p nekodrop-transfer --example folder-drop
+          if ($LASTEXITCODE) { throw "folder-drop failed to build" }
+          Copy-Item rust/target/debug/examples/folder-drop.exe docs/plugins/folder-drop/ -Force
+      - name: Client self-tests (every entry nekodrop.exe --list-selftests names)
+        if: github.ref != 'refs/heads/feat/rust-frontend-migration'
+        shell: pwsh
+        run: |
+          $exe = 'build\stage\nekodrop.exe'
+          $tests = @(& $exe --list-selftests | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+          if ($tests.Count -ne 30) { throw "only $($tests.Count) self-tests listed" }
+          foreach ($t in $tests) {
+            $p = Start-Process $exe -ArgumentList $t -PassThru -NoNewWindow
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "$t hung" }
+            "$t -> $($p.ExitCode)"
+            if ($p.ExitCode -ne 0) { throw "$t failed: $($p.ExitCode)" }
+          }
+      - name: Install, update and uninstall a third-party module
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'build\stage\nekodrop.exe').Path
+          $id = 'org.nekodrop.sample.folder-drop'
+          $root = Join-Path (Split-Path $exe) 'plugins'
+          $work = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'module-op')
+          function Pack($version) {
+            $src = Join-Path $work "src-$version"
+            Copy-Item docs\plugins\folder-drop $src -Recurse
+            $m = Get-Content "$src\plugin.json" -Raw | ConvertFrom-Json
+            $m.version = $version
+            $m.permissions += 'lan'
+            $m.firewall = @('tcp:49160')
+            $m | ConvertTo-Json -Depth 20 | Set-Content "$src\plugin.json" -Encoding utf8NoBOM
+            Compress-Archive "$src\*" "$work\$version.zip"
+            "$work\$version.zip"
+          }
+          function Op([string[]]$a, $want = 0) {
+            $p = Start-Process $exe -ArgumentList (@('--plugin-op') + $a + @('--result', "$work\result.txt")) -Wait -PassThru
+            "$($a[0]) -> $($p.ExitCode): $(Get-Content "$work\result.txt" -Raw)"
+            if ($p.ExitCode -ne $want) { throw "$($a[0]): exit $($p.ExitCode), expected $want" }
+          }
+          function Rules { @(Get-NetFirewallRule -DisplayName "nekodrop plugin $id *" -ErrorAction SilentlyContinue).Count }
+          function Version { (Get-Content "$root\$id\plugin.json" -Raw | ConvertFrom-Json).version }
+          function Sha($f) { (Get-FileHash $f -Algorithm SHA256).Hash }
+          # Two rules: the port it opens, and the one that keeps it to the local network.
+          $one = Pack '1.0.0'; $two = Pack '1.1.0'
+          Op @('install', $one, (Sha $one))
+          if ((Version) -ne '1.0.0' -or (Rules) -ne 2) { throw "installed: $(Version), $(Rules) rules" }
+          # One good package and one that does not match its hash: the good one is installed.
+          Op @('update', $two, (Sha $two), 'example/repo', 'unreviewed', $one, ('0' * 64), 'example/repo', 'unreviewed') 2
+          if ((Version) -ne '1.1.0' -or (Rules) -ne 2) { throw "updated: $(Version), $(Rules) rules" }
+          Op @('remove', $id)
+          if ((Rules) -ne 0) { throw 'firewall rules left' }
+          $left = @(Get-ChildItem $root -Force)
+          if ($left.Count) { throw "left behind: $left" }
+          Remove-Item $root
+      - name: SHA-256
+        shell: pwsh
+        run: Get-ChildItem build\nekodrop-*-setup.exe | Get-FileHash -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        id: upload-unsigned
+        with:
+          name: installer-unsigned
+          path: build/nekodrop-*-setup.exe
+          if-no-files-found: error
+      - name: Sign installer (SignPath)
+        if: github.ref != 'refs/heads/feat/rust-frontend-migration' && env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ env.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ env.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ env.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: build/signed
+      - name: Pick the installer to publish
+        id: signed
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build\out | Out-Null
+          $signed = @(Get-ChildItem build\signed\nekodrop-*-setup.exe -ErrorAction SilentlyContinue)
+          if ($signed.Count -eq 1) {
+            $sig = Get-AuthenticodeSignature $signed[0].FullName
+            "signature: $($sig.Status), signer: $($sig.SignerCertificate.Subject)"
+            if (-not $sig.SignerCertificate) { throw 'SignPath returned an installer without a signature' }
+            Copy-Item $signed[0].FullName build\out\
+            "signed=true" >> $env:GITHUB_OUTPUT
+          } elseif ($env:SIGNPATH_API_TOKEN) {
+            throw "SignPath returned $($signed.Count) installers"
+          } else {
+            '::warning::SIGNPATH_API_TOKEN is not set; the installer is not signed'
+            Copy-Item build\nekodrop-*-setup.exe build\out\
+            "signed=false" >> $env:GITHUB_OUTPUT
+          }
+          Get-ChildItem build\out\nekodrop-*-setup.exe | Get-FileHash -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: build/out/nekodrop-*-setup.exe
+          if-no-files-found: error
